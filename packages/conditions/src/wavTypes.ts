@@ -1,5 +1,5 @@
 /**
- * Accessible taxi and on-demand wheelchair-accessible vehicle (WAV) services.
+ * Accessible taxi and on-demand accessible vehicle (WAV) services.
  * Every descriptive field is a field-value object with its own source,
  * licence, retrieval date and tier. UNKNOWN is a value, not an omission.
  */

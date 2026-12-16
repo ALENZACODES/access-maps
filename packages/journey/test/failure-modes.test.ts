@@ -278,7 +278,7 @@ describe("FM-02 correlated elevator outage", () => {
 });
 
 describe("FM-03 washroom label without measurements", () => {
-  it("does not recommend a washroom from a wheelchair tag alone or a mismatched transfer side", () => {
+  it("does not recommend a washroom from an accessibility tag alone or a mismatched transfer side", () => {
     const plan = planJourney({
       data: source({
         venues: [venue("place", "Scenario cafe", place.lon, place.lat, { wheelchair: field("yes") })],
@@ -320,7 +320,7 @@ describe("FM-03 washroom label without measurements", () => {
     expect(texts(plan)).not.toMatch(/catheter/i);
   });
 
-  it("does not recommend a wheelchair tag that has no measurements, and shows the call-ahead phone", () => {
+  it("does not recommend an accessibility tag that has no measurements, and shows the call-ahead phone", () => {
     const plan = planJourney({
       data: source({
         washrooms: [

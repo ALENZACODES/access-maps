@@ -99,7 +99,7 @@ export const reportStrings: Record<Language, ReportStrings> = {
       cleared: "It is gone",
     },
     roles: {
-      wheelchair_user: "Wheelchair user",
+      wheelchair_user: "Chair user",
       mobility_aid_user: "Uses another mobility aid",
       companion: "Travelling with someone",
       passerby: "Passing by",
@@ -196,7 +196,7 @@ export const reportStrings: Record<Language, ReportStrings> = {
       cleared: "Ce n’est plus là",
     },
     roles: {
-      wheelchair_user: "Personne en fauteuil roulant",
+      wheelchair_user: "Personne en fauteuil",
       mobility_aid_user: "Utilise une autre aide à la mobilité",
       companion: "Accompagne quelqu’un",
       passerby: "De passage",
