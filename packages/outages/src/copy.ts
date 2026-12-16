@@ -95,8 +95,8 @@ const COPY = {
     expires: (time: string) => `Prend fin ${time}.`,
     noEnd: "L'exploitant n'a pas donné d'heure de fin. L'avis n'est plus affiché 30 jours après le signalement.",
     source: (id: string, licence: string) =>
-      `Source : ${id}. Licence : ${licence}. Niveau 4 : flux d'état de l'exploitant, non vérifié par l'application.`,
-    demonstration: "Données de démonstration : un instantané daté de l'exploitant. Ce n'est pas l'état actuel.",
+      `Source\u00A0: ${id}. Licence\u00A0: ${licence}. Niveau 4\u00A0: flux d'état de l'exploitant, non vérifié par l'application.`,
+    demonstration: "Données de démonstration\u00A0: un instantané daté de l'exploitant. Ce n'est pas l'état actuel.",
     lastKnown: (asOf: string) =>
       `Le flux des pannes n'a pas pu être lu. Dernier état connu au ${asOf}. Il peut être périmé.`,
     manualSeed: (asOf: string) =>

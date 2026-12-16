@@ -805,7 +805,7 @@ function paratransitLeg(ctx: BuildContext, system: ParatransitDirectoryEntry, ch
   if (system.connectionLeadMinutes !== null) {
     note =
       ctx.locale === "fr"
-        ? `${note} Correspondance : prévoir ${system.connectionLeadMinutes} minutes. Une correspondance manquée est un risque.`
+        ? `${note} Correspondance\u00A0: prévoir ${system.connectionLeadMinutes} minutes. Une correspondance manquée est un risque.`
         : `${note} Connection lead ${system.connectionLeadMinutes} minutes. A missed connection is a risk.`;
   }
   if (system.unscheduledStops === "not-permitted") {
