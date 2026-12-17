@@ -15,6 +15,8 @@ export const messages = {
     provenance: "Evidence", offline: "Offline: only previously downloaded data is used",
     barrier: "Recorded step or raised kerb blocks this route",
     unverified: "An unknown field is not a confirmation of access",
+    endpointGap: (origin: number, destination: number) =>
+      `Unverified endpoint gap of ${Math.round(origin)} m at the start and ${Math.round(destination)} m at the destination. These spans are not a confirmed step-free route.`,
     external: "Agency trip planner (opens outside the App)",
     osm: "© OpenStreetMap contributors, ODbL",
   },
@@ -35,6 +37,8 @@ export const messages = {
     provenance: "Sources", offline: "Hors ligne : seules les données téléchargées sont utilisées",
     barrier: "Une marche ou une bordure surélevée empêche ce parcours",
     unverified: "Une caractéristique inconnue ne confirme pas l’accessibilité",
+    endpointGap: (origin: number, destination: number) =>
+      `Écart non vérifié de ${Math.round(origin)} m au départ et de ${Math.round(destination)} m à l’arrivée. Ces tronçons ne sont pas un parcours sans marche confirmé.`,
     external: "Planificateur du réseau (ouvre un site externe)",
     osm: "© OpenStreetMap contributors, ODbL",
   },

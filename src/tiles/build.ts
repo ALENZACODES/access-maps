@@ -79,6 +79,15 @@ export function buildPmtiles(features: MapFeature[], options: ArchiveOptions): B
           name: "String",
           tranche: "String",
           source_id: "String",
+          licence: "String",
+          tier: "String",
+          step_free: "String",
+          entrance_status: "String",
+          changing_table: "String",
+          adult_changing_table: "String",
+          door_width: "String",
+          description: "String",
+          closure: "String",
         },
       },
     ],
@@ -138,9 +147,12 @@ function placeFeature(feature: MapFeature, z: number): { x: number; y: number; m
 }
 
 function hasAccessProp(props: Record<string, string>): boolean {
-  return ["wheelchair", "ramp", "kerb", "surface", "incline", "elevator", "changing_table", "step_count", "door_width", "automatic_door"].some(
+  const tagged = ["wheelchair", "ramp", "kerb", "surface", "incline", "elevator", "changing_table", "adult_changing_table", "step_count", "door_width", "automatic_door", "closure"].some(
     (key) => props[key] !== undefined && props[key] !== "",
   );
+  if (tagged) return true;
+  if (props.step_free === "yes" || props.step_free === "no") return true;
+  return props.entrance_status === "yes" || props.entrance_status === "no" || props.entrance_status === "conflict";
 }
 
 export function project(lon: number, lat: number, z: number): { x: number; y: number; px: number; py: number } {

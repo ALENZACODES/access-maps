@@ -4,7 +4,16 @@ import { pathToFileURL } from "node:url";
 import path from "node:path";
 import readline from "node:readline";
 import { createGunzip } from "node:zlib";
-import { isAccessibilityField } from "../src/count/accessibility.js";
+import {
+  changingTableProps,
+  closureNotice,
+  entranceStatusOf,
+  evidenceTier,
+  isAccessibilityField,
+  recordIdentity,
+  stepFreeOf,
+  stripMarkup,
+} from "../src/count/accessibility.js";
 import { isPiece } from "../src/model/provenance.js";
 import { TRANCHE_DIR, type DataRecord, type Tranche } from "../src/model/records.js";
 import { buildPmtiles, MAX_TILE_FILE_BYTES, TILE_FILE_PATTERN, TileSizeError, type ArchiveOptions, type MapFeature } from "../src/tiles/build.js";
@@ -193,22 +202,34 @@ export async function collectFile(file: string, tranche: Tranche, includePaths: 
   return features;
 }
 
-function toFeature(record: DataRecord, includePaths: boolean): MapFeature | null {
-  const licence = record.fields.lat?.licence ?? record.fields.geometry?.licence ?? record.fields.name?.licence;
-  const sourceId = record.fields.lat?.source_id ?? record.fields.geometry?.source_id ?? record.fields.name?.source_id ?? "";
-  if (!licence || TILES_HELD_FOR_LEGAL_REVIEW.has(sourceId)) return null;
-  const family = licence === "ODbL-1.0" || sourceId === "osm-ontario" ? "odbl" : "other";
+export function toFeature(record: DataRecord, includePaths: boolean): MapFeature | null {
+  const identity = recordIdentity(record);
+  if (!identity.licence || TILES_HELD_FOR_LEGAL_REVIEW.has(identity.sourceId)) return null;
+  const family = identity.licence === "ODbL-1.0" ? "odbl" : "other";
   const props: Record<string, string> = {
     id: record.id,
     tranche: record.tranche,
-    source_id: sourceId,
+    source_id: identity.sourceId,
+    licence: identity.licence,
   };
   const name = textValue(record, "name");
   if (name) props.name = name.slice(0, 80);
   for (const [field, value] of Object.entries(record.fields)) {
+    if (field === "changing_table" || field === "adult_changing_table") continue;
     if (!isAccessibilityField(record.tranche, field) || !value || !isPiece(value)) continue;
     if (typeof value.value === "string" || typeof value.value === "number") props[field] = String(value.value).slice(0, 80);
   }
+  const tables = changingTableProps(record);
+  if (tables.changing_table) props.changing_table = tables.changing_table;
+  if (tables.adult_changing_table) props.adult_changing_table = tables.adult_changing_table;
+  props.step_free = stepFreeOf(record);
+  props.entrance_status = entranceStatusOf(record);
+  const tier = evidenceTier(record);
+  if (tier !== null) props.tier = String(tier);
+  const description = plainDescription(record);
+  if (description) props.description = description.slice(0, 80);
+  const notice = closureNotice(description) ?? statusClosure(record);
+  if (notice) props.closure = notice;
   const lat = coordinate(record, "lat");
   const lon = coordinate(record, "lon");
   if (lat !== null && lon !== null) return { lat, lon, props, licenceFamily: family };
@@ -219,6 +240,18 @@ function toFeature(record: DataRecord, includePaths: boolean): MapFeature | null
   if (line.length < 2) return null;
   const first = line[0] as [number, number];
   return { lon: first[0], lat: first[1], line, props, licenceFamily: family };
+}
+
+function plainDescription(record: DataRecord): string {
+  const value = textValue(record, "description");
+  if (!value) return "";
+  return value.includes("<") ? stripMarkup(value) : value;
+}
+
+function statusClosure(record: DataRecord): "closed" | "construction" | null {
+  const status = textValue(record, "status").toLowerCase();
+  if (status === "closed" || status === "construction") return status;
+  return null;
 }
 
 function textValue(record: DataRecord, field: string): string {

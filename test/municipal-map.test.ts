@@ -145,4 +145,23 @@ describe("municipal washroom mapping", () => {
     expect(street.fields.addr_housenumber?.value).toBe("318");
     expect(street.fields.addr_city?.value).toBe("UNKNOWN");
   });
+
+  it("strips markup and records a construction closure stated in the description", () => {
+    const record = mapTorontoParkWashroom(
+      {
+        ASSET_ID: "99",
+        ALTERNATIVE_NAME: "Blantyre Park Outdoor Pool Washroom",
+        Comments: 'The <a href=https://www.toronto.ca/parks>Blantyre Park Outdoor Pool Washroom</a> is closed for construction.',
+        geometry: '{"type":"Point","coordinates":[-79.3,43.7]}',
+      },
+      ctx,
+    );
+    expect(record.fields.name?.value).toBe("Blantyre Park Outdoor Pool Washroom");
+    expect(record.fields.description?.value).toBe("The Blantyre Park Outdoor Pool Washroom is closed for construction.");
+    expect(String(record.fields.description?.value)).not.toMatch(/<[^>]+>/);
+    expect(record.fields.status?.value).toBe("construction");
+    expect(record.fields.status?.source_key).toBe("Comments");
+    expect(JSON.stringify(record)).not.toContain("<a");
+    expect(JSON.stringify(record)).not.toContain("href=");
+  });
 });

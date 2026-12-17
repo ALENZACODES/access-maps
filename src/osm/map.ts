@@ -1,3 +1,4 @@
+import { closureNotice, stripMarkup } from "../count/accessibility.js";
 import { buildRecord, coordinateField, regionFromPoint, type DataRecord } from "../model/records.js";
 import { fv, unknownField, type FieldValue, type Provenance } from "../model/provenance.js";
 import { pathPositions, representativePoint, type OsmGeometry } from "./geometry.js";
@@ -128,7 +129,7 @@ function venueRecord(
     entrance: textTag(tags, "entrance", ctx),
     automatic_door: textTag(tags, "automatic_door", ctx),
     door: textTag(tags, "door", ctx),
-    door_width: textTag(tags, "door:width", ctx),
+    door_width: measuredDoorWidth(tags, ctx, false),
     ramp: textTag(tags, "ramp", ctx),
     ramp_wheelchair: textTag(tags, "ramp:wheelchair", ctx),
     ramp_stroller: textTag(tags, "ramp:stroller", ctx),
@@ -184,7 +185,7 @@ function entranceRecord(element: OsmElement, ctx: Provenance): DataRecord {
       wheelchair_description: textTag(element.tags, "wheelchair:description", ctx),
       automatic_door: textTag(element.tags, "automatic_door", ctx),
       door: textTag(element.tags, "door", ctx),
-      door_width: textTag(element.tags, "door:width", ctx),
+      door_width: measuredDoorWidth(element.tags, ctx, true),
       ramp: textTag(element.tags, "ramp", ctx),
       ramp_wheelchair: textTag(element.tags, "ramp:wheelchair", ctx),
       step_count: numericTag(element.tags, "step_count", ctx),
@@ -235,6 +236,7 @@ function toiletRecord(element: OsmElement, ctx: Provenance): DataRecord {
       addr_city: textTag(tags, "addr:city", ctx),
       addr_postcode: textTag(tags, "addr:postcode", ctx),
       description: textTag(tags, "description", ctx),
+      ...closureStatus(tags, "description", ctx),
       locked: textTag(tags, "locked", ctx),
       drinking_water: textTag(tags, "drinking_water", ctx),
       shower: textTag(tags, "shower", ctx),
@@ -282,6 +284,7 @@ function attachedWashroom(element: OsmElement, ctx: Provenance, parentId: string
       access: toiletsAccess(tags, ctx),
       disposal: textTag(tags, "toilets:disposal", ctx),
       description: textTag(tags, "toilets:description", ctx),
+      ...closureStatus(tags, "toilets:description", ctx),
       parent_id: fv(parentId, ctx, { source_key: "osm_id" }),
     },
     ctx,
@@ -351,7 +354,25 @@ function isPractitioner(group: string, category: string): boolean {
 function textTag(tags: Record<string, string>, key: string, ctx: Provenance): FieldValue {
   const raw = tags[key];
   if (raw === undefined) return unknownField(ctx);
-  return fv(raw, ctx, { source_key: key, raw: raw.trim() === "" ? raw : undefined });
+  const trimmed = raw.trim();
+  const markup = trimmed.includes("<");
+  const cleaned = markup ? stripMarkup(trimmed) : trimmed;
+  if (cleaned === "") return unknownField(ctx, markup ? { source_key: key } : { source_key: key, raw });
+  return fv(cleaned, ctx, { source_key: key });
+}
+
+/** door:width, then entrance:width. On an entrance node, width is the entrance width when those are absent. */
+function measuredDoorWidth(tags: Record<string, string>, ctx: Provenance, entranceNode: boolean): FieldValue {
+  const keys = entranceNode ? ["door:width", "entrance:width", "width"] : ["door:width", "entrance:width"];
+  return firstTag(tags, keys, ctx);
+}
+
+function closureStatus(tags: Record<string, string>, key: string, ctx: Provenance): { status?: FieldValue } {
+  const raw = tags[key];
+  if (raw === undefined) return {};
+  const notice = closureNotice(raw);
+  if (!notice) return {};
+  return { status: fv(notice, ctx, { source_key: key }) };
 }
 
 function numericTag(tags: Record<string, string>, key: string, ctx: Provenance): FieldValue {
