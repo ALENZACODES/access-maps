@@ -121,6 +121,9 @@ export function createJourneyModule(source: PackSource, options: JourneyDataOpti
       if (!roll && distance(request.origin, request.destination) <= 3000) notices.push(copy.noRoute);
       if (roll?.unknownSurfaceCount) notices.push(copy.unknownSurface(roll.unknownSurfaceCount));
       if (roll?.unknownAccessCount) notices.push(copy.unknownOther(roll.unknownAccessCount));
+      if (roll && (roll.endpointGapMetres.origin > 0.5 || roll.endpointGapMetres.destination > 0.5)) {
+        notices.push(copy.endpointGap(roll.endpointGapMetres.origin, roll.endpointGapMetres.destination));
+      }
       if (roll?.status === "unknown") notices.push(copy.unverified);
       const alerts = options.elevatorAlerts ?? [];
       const originStops = nearbyStops(stops, request.origin, activeSources, [...alerts], request.now);

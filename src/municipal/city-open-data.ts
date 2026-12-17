@@ -1,3 +1,4 @@
+import { stripMarkup } from "../count/accessibility.js";
 import { cell } from "../io/csv.js";
 import { buildRecord, coordinateField, regionFromPoint, roundCoord, type DataRecord } from "../model/records.js";
 import { fv, unknownField, type FieldValue, type Provenance } from "../model/provenance.js";
@@ -24,8 +25,9 @@ function published(row: Row, key: string, ctx: Provenance): FieldValue {
   if (!(key in row)) return unknownField(ctx);
   const raw = row[key] ?? "";
   const trimmed = raw.trim();
-  if (BLANK.has(trimmed.toLowerCase())) return unknownField(ctx, { source_key: key, raw });
-  return fv(trimmed, ctx, { source_key: key });
+  const cleaned = trimmed.includes("<") ? stripMarkup(trimmed) : trimmed;
+  if (cleaned === "" || BLANK.has(cleaned.toLowerCase())) return unknownField(ctx, { source_key: key, raw: trimmed.includes("<") ? "" : raw });
+  return fv(cleaned, ctx, { source_key: key });
 }
 
 function present(row: Row, key: string): string {

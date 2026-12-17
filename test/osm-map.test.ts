@@ -183,6 +183,46 @@ describe("OSM tag mapping", () => {
     expect(crossing?.fields.handrail?.value).toBe("handrail:left=yes;handrail:right=no");
     expect(crossing?.fields.geometry_type?.value).toBe("Point");
   });
+
+  it("reads measured entrance widths and does not treat a generic changing table as an adult table", () => {
+    const [entrance] = mapOsmElement(
+      element({ tags: { entrance: "yes", wheelchair: "yes", step_count: "0", "entrance:width": "1.1", width: "1.1" } }),
+      ctx,
+    );
+    expect(entrance?.fields.category_group?.value).toBe("entrance");
+    expect(entrance?.fields.door_width?.value).toBe("1.1");
+    expect(entrance?.fields.door_width?.source_key).toBe("entrance:width");
+
+    const [widthOnly] = mapOsmElement(element({ osmId: "11", tags: { entrance: "main", width: "0.9" } }), ctx);
+    expect(widthOnly?.fields.door_width?.value).toBe("0.9");
+    expect(widthOnly?.fields.door_width?.source_key).toBe("width");
+
+    const [venue] = mapOsmElement(
+      element({ osmId: "12", tags: { amenity: "cafe", "door:width": "0.85", "entrance:width": "1.4", width: "3" } }),
+      ctx,
+    );
+    expect(venue?.fields.door_width?.value).toBe("0.85");
+    expect(venue?.fields.door_width?.source_key).toBe("door:width");
+    expect(venue?.fields.width?.value).toBe("3");
+
+    const [washroom] = mapOsmElement(
+      element({
+        osmId: "13",
+        tags: {
+          amenity: "toilets",
+          changing_table: "yes",
+          description: 'Closed for construction. <a href="https://example.test/wc">details</a>',
+        },
+      }),
+      ctx,
+    );
+    expect(washroom?.fields.changing_table?.value).toBe("yes");
+    expect(washroom?.fields.adult_changing_table?.value).toBe("UNKNOWN");
+    expect(washroom?.fields.description?.value).toBe("Closed for construction. details");
+    expect(washroom?.fields.status?.value).toBe("construction");
+    expect(JSON.stringify(washroom)).not.toContain("<a");
+    expect(JSON.stringify(washroom)).not.toContain("href=");
+  });
 });
 
 function fail(): never {

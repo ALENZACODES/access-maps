@@ -1,3 +1,4 @@
+import { closureNotice, stripMarkup } from "../count/accessibility.js";
 import { utm17nToWgs84, webMercatorToWgs84 } from "../geo/project.js";
 import { cell } from "../io/csv.js";
 import { buildRecord, coordinateField, regionFromPoint, roundCoord, type DataRecord } from "../model/records.js";
@@ -22,7 +23,7 @@ export function mapTorontoParkWashroom(row: Record<string, string>, ctx: Provena
       website: published(row, "URL", ctx, BLANK),
       address: published(row, "ADDRESS", ctx, BLANK),
       description: joinColumns(row, ["Comments", "Reason"], ctx, BLANK),
-      status: torontoParkStatus(row, ctx),
+      status: parkStatus(row, ctx),
       posted_date: postedDate(row, ctx),
       published_accessibility: published(row, "ACCESSIBLE_FEATURES", ctx, new Set(["", "unknown", "n/a", "na", "null"])),
     },
@@ -102,9 +103,14 @@ function published(
 ): FieldValue {
   if (!(key in row)) return unknownField(ctx);
   const raw = row[key] ?? "";
-  const trimmed = raw.trim();
-  if (missing.has(trimmed.toLowerCase())) return unknownField(ctx, { source_key: key, raw });
+  const trimmed = plainText(raw);
+  if (trimmed === "" || missing.has(trimmed.toLowerCase())) return unknownField(ctx, { source_key: key, raw: raw.trim() });
   return fv(trimmed, ctx, { source_key: key });
+}
+
+function plainText(value: string): string {
+  const trimmed = value.trim();
+  return trimmed.includes("<") ? stripMarkup(trimmed) : trimmed;
 }
 
 function firstText(row: Record<string, string>, keys: string[], ctx: Provenance): FieldValue {
@@ -117,7 +123,7 @@ function firstText(row: Record<string, string>, keys: string[], ctx: Provenance)
 
 function joinColumns(row: Record<string, string>, keys: string[], ctx: Provenance, missing: Set<string>): FieldValue {
   const present = keys
-    .map((key) => ({ key, raw: (row[key] ?? "").trim() }))
+    .map((key) => ({ key, raw: plainText(row[key] ?? "") }))
     .filter((item) => item.raw !== "" && !missing.has(item.raw.toLowerCase()));
   if (present.length === 0) return unknownField(ctx);
   if (present.length === 1) {
@@ -350,6 +356,17 @@ export const TORONTO_PARK_STATUS: Record<string, string> = {
 };
 
 export const PARK_STATUS_SNAPSHOT_DAYS = 30;
+
+/** Status column when the publisher set one; otherwise a closure stated in the description. */
+function parkStatus(row: Record<string, string>, ctx: Provenance): FieldValue {
+  const column = torontoParkStatus(row, ctx);
+  if (column.value !== "UNKNOWN") return column;
+  const description = joinColumns(row, ["Comments", "Reason"], ctx, BLANK);
+  const text = typeof description.value === "string" ? description.value : "";
+  const notice = closureNotice(text);
+  if (!notice) return column;
+  return fv(notice, ctx, { source_key: description.source_key ?? "description" });
+}
 
 export function torontoParkStatus(row: Record<string, string>, ctx: Provenance): FieldValue {
   if (!("Status" in row)) return unknownField(ctx);
