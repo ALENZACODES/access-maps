@@ -107,14 +107,54 @@ function field(record: DataRecord, names: string[]): unknown {
   return null;
 }
 
-export function searchHit(record: DataRecord): {
-  id: string; tranche: Tranche; name: string | null; nameNorm: string; lat: number | null; lon: number | null;
-} {
-  const rawName = field(record, ["name", "stop_name", "title"]);
-  const name = typeof rawName === "string" ? rawName : null;
+/** A stated, non-empty text value under the first of these names, trimmed. Numbers are written as text. */
+function text(record: DataRecord, names: string[]): string | null {
+  const value = field(record, names);
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (typeof value !== "string") return null;
+  const trimmed = value.replace(/\s+/g, " ").trim();
+  return trimmed === "" ? null : trimmed;
+}
+
+/** What a record is, in its source's own words: a place's category, a washroom's type, a stop or a station. */
+const KIND_FIELD: Partial<Record<Tranche, string[]>> = {
+  venue: ["category"],
+  washroom: ["facility_type"],
+  transit: ["location_type"],
+};
+
+export interface SearchHitEntry {
+  id: string;
+  tranche: Tranche;
+  name: string | null;
+  nameNorm: string;
+  lat: number | null;
+  lon: number | null;
+  /** Street address as the source wrote it: "100 Queen St W". Absent when the source gives no street. */
+  addr?: string;
+  /** Municipality as the source wrote it. Absent when the source gives none. */
+  city?: string;
+  /** The source's own word for what this is. Absent when the source gives none. */
+  kind?: string;
+  /** The source the record came from: a sourceId in the manifest's sources. */
+  src?: string;
+  /** The tier of the name, as the record gives it. Absent when there is no name. */
+  tier?: number;
+}
+
+/**
+ * One line of the search list. The address, municipality, kind, source and
+ * name tier are copied from the record as written and left out when the record
+ * does not state them, so a reader never sees a filled-in guess. Path records
+ * carry none of them: they have no name or point to search by.
+ */
+export function searchHit(record: DataRecord, sourceId?: string): SearchHitEntry {
+  const nameField = ["name", "stop_name", "title"].map((key) => record.fields[key])
+    .find((entry) => entry !== undefined && entry.value !== undefined && entry.value !== "UNKNOWN");
+  const name = typeof nameField?.value === "string" ? nameField.value : null;
   const lat = field(record, ["lat", "latitude", "stop_lat"]);
   const lon = field(record, ["lon", "longitude", "stop_lon"]);
-  return {
+  const hit: SearchHitEntry = {
     id: record.id,
     tranche: record.tranche,
     name,
@@ -122,6 +162,19 @@ export function searchHit(record: DataRecord): {
     lat: typeof lat === "number" && Number.isFinite(lat) ? lat : null,
     lon: typeof lon === "number" && Number.isFinite(lon) ? lon : null,
   };
+  if (record.tranche === "path") return hit;
+  const street = text(record, ["addr_street"]);
+  const number = text(record, ["addr_housenumber"]);
+  const addr = text(record, ["address"]) ?? (street === null ? null : number === null ? street : `${number} ${street}`);
+  if (addr !== null) hit.addr = addr;
+  const city = text(record, ["addr_city"]);
+  if (city !== null) hit.city = city;
+  const kind = text(record, KIND_FIELD[record.tranche] ?? []);
+  if (kind !== null) hit.kind = kind;
+  if (sourceId) hit.src = sourceId;
+  const tier = name === null ? undefined : nameField?.tier;
+  if (typeof tier === "number" && Number.isInteger(tier) && tier >= 0 && tier <= 4) hit.tier = tier;
+  return hit;
 }
 
 async function* filesUnder(directory: string): AsyncGenerator<string> {
@@ -189,7 +242,7 @@ export interface WithheldPart {
 }
 
 type CheckedPart =
-  | { ok: true; bytes: number; sha256: string; hits: ReturnType<typeof searchHit>[] }
+  | { ok: true; bytes: number; sha256: string; hits: SearchHitEntry[] }
   | { ok: false; reason: string };
 
 /** Reads one partition to the end and checks every record. Any fault withholds the whole part. */
@@ -202,7 +255,7 @@ async function checkPart(file: string, tranche: Tranche, cell: string, sourceId:
     return { ok: false, reason: (error as Error).message };
   }
   if (bytes === 0) return { ok: false, reason: "file is empty (0 bytes)" };
-  const hits: ReturnType<typeof searchHit>[] = [];
+  const hits: SearchHitEntry[] = [];
   const stream = createReadStream(file).pipe(createGunzip());
   const lines = createInterface({ input: stream, crlfDelay: Infinity });
   let lineNumber = 0;
@@ -215,7 +268,7 @@ async function checkPart(file: string, tranche: Tranche, cell: string, sourceId:
       catch { return { ok: false, reason: `line ${lineNumber} is not JSON` }; }
       const check = checkRecord(record, { tranche, region: cell, sourceId });
       if (!check.ok) return { ok: false, reason: `line ${lineNumber}: ${check.code}: ${check.reason}` };
-      hits.push(searchHit(record as DataRecord));
+      hits.push(searchHit(record as DataRecord, sourceId));
     }
   } catch (error) {
     return { ok: false, reason: `gzip: ${(error as Error).message}` };

@@ -120,6 +120,40 @@ describe("Ontario web pack", () => {
     expect(searchHit(record("x", "UNKNOWN"))).toMatchObject({ name: null, nameNorm: "" });
   });
 
+  it("copies the address, municipality, kind and source into a search line only when the record states them", () => {
+    const field = (value: string | number) => ({ value, source_id: "osm-ontario", licence: "ODbL-1.0", retrieved_at: "2026-11-13", tier: 0 as const });
+    const hall: DataRecord = { id: "hall", tranche: "venue", region: cell, fields: {
+      name: field("City Hall"), lat: field(43.65), lon: field(-79.38),
+      addr_housenumber: field("100"), addr_street: field("  Queen St  W "), addr_city: field("Toronto"),
+      addr_postcode: field("UNKNOWN"), category: field("townhall"),
+    } };
+    expect(searchHit(hall, "osm-ontario")).toEqual({
+      id: "hall", tranche: "venue", name: "City Hall", nameNorm: "city hall", lat: 43.65, lon: -79.38,
+      addr: "100 Queen St W", city: "Toronto", kind: "townhall", src: "osm-ontario", tier: 0,
+    });
+    // A street with no number is still an address; a number with no street is not.
+    const street: DataRecord = { ...hall, fields: { ...hall.fields, addr_housenumber: field("UNKNOWN") } };
+    expect(searchHit(street, "osm-ontario").addr).toBe("Queen St W");
+    const numberOnly: DataRecord = { ...hall, fields: { ...hall.fields, addr_street: field("UNKNOWN") } };
+    expect(searchHit(numberOnly, "osm-ontario")).not.toHaveProperty("addr");
+    // UNKNOWN is never written as a value, and an absent field adds no key.
+    const bare = searchHit(record("x", "Somewhere"), "osm-ontario");
+    expect(Object.keys(bare).sort()).toEqual(["id", "lat", "lon", "name", "nameNorm", "src", "tier", "tranche"]);
+    expect(Object.keys(searchHit(record("x", "Somewhere"))).sort()).toEqual(["id", "lat", "lon", "name", "nameNorm", "tier", "tranche"]);
+    // The tier is the name's own; with no name there is no tier to give.
+    expect(searchHit(transitRecord("s", "Union", "metrolinx-go", "x"), "metrolinx-go").tier).toBe(1);
+    expect(searchHit(record("x", "UNKNOWN"), "osm-ontario")).not.toHaveProperty("tier");
+    // A washroom's single address line and type are used as written.
+    const washroom: DataRecord = { id: "w", tranche: "washroom", region: cell, fields: {
+      lat: field(42.3), lon: field(-82.9), address: field("3265 Forest Glade Dr"), facility_type: field("Washroom Building"),
+    } };
+    expect(searchHit(washroom, "windsor-washrooms")).toMatchObject({ name: null, addr: "3265 Forest Glade Dr", kind: "Washroom Building", src: "windsor-washrooms" });
+    expect(searchHit(transitRecord("s", "Union", "metrolinx-go", "x"), "metrolinx-go")).not.toHaveProperty("kind");
+    // A path has no name or point to search by, so its line stays as short as before.
+    const pathRecord: DataRecord = { id: "p", tranche: "path", region: cell, fields: { kind: field("footway"), addr_street: field("Queen St W") } };
+    expect(searchHit(pathRecord, "osm-ontario")).toEqual({ id: "p", tranche: "path", name: null, nameNorm: "", lat: null, lon: null });
+  });
+
   it("uses southwest corners, not centre points, for cells", () => {
     expect(cellBBox(cell)).toEqual([-79.5, 43.5, -79, 44]);
     expect(cellBBox("n44.0_w080.0")).toEqual([-80, 44, -79.5, 44.5]);
@@ -166,6 +200,7 @@ describe("Ontario web pack", () => {
     expect(index[0]).toMatchObject({ name: "Dundas and Richmond", nameNorm: "dundas and richmond", lat: 43.7, lon: -79.4, tranche: "transit" });
     expect(index[1]).toMatchObject({ name: "Exhibition GO", nameNorm: "exhibition go", lat: 43.7, lon: -79.4, tranche: "transit" });
     expect(index[2]).toMatchObject({ name: "École", nameNorm: "ecole", lat: 43.7, lon: -79.4 });
+    expect(index.map((hit: { src?: string }) => hit.src)).toEqual(["gtfs-ltc", "metrolinx-go", "osm-ontario", "osm-ontario"]);
     expect(index[3]).toMatchObject({ name: null, nameNorm: "" });
     await verifyWebPack({ data, out });
     const first = await readFile(path.join(out, "manifest.json"));
