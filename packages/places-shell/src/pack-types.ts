@@ -56,6 +56,16 @@ export interface SearchHit {
   nameNorm?: string;
   lat?: number | null;
   lon?: number | null;
+  /** Street address as the source wrote it. Absent when the source gives none. */
+  addr?: string;
+  /** Municipality as the source wrote it. Absent when the source gives none. */
+  city?: string;
+  /** The source's own word for what this is. Absent when the source gives none. */
+  kind?: string;
+  /** The record's source: a sourceId in the manifest's sources. */
+  src?: string;
+  /** The tier of the name. Absent when there is no name. */
+  tier?: number;
 }
 
 export interface RegionStatus {
